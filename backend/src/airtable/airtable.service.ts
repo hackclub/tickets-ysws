@@ -4,8 +4,13 @@ import {
   Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import Airtable, { base } from 'airtable';
+import Airtable from 'airtable';
 import 'multer';
+
+export interface AirtableProjectRecord {
+  id: string;
+  fields: Record<string, unknown>;
+}
 
 @Injectable()
 export class AirtableService extends Airtable {
@@ -19,6 +24,28 @@ export class AirtableService extends Airtable {
     return this.base(this.config.get('AIRTABLE_BASE_ID')!).table(
       this.config.get('AIRTABLE_TABLE')!,
     );
+  }
+
+  getBestProjectsTable() {
+    const tableIdOrName =
+      this.config.get<string>('AIRTABLE_BEST_PROJECTS_TABLE') ||
+      'Best Projects';
+    return this.base(this.config.get('AIRTABLE_BASE_ID')!).table(
+      tableIdOrName,
+    );
+  }
+
+  async getBestProjects(): Promise<AirtableProjectRecord[]> {
+    try {
+      const records = await this.getBestProjectsTable().select().all();
+      return records.map((record) => ({
+        id: record.id,
+        fields: record.fields as Record<string, unknown>,
+      }));
+    } catch (error) {
+      this.logger.error('Failed to fetch best projects from Airtable', error);
+      throw new InternalServerErrorException('Failed to fetch best projects');
+    }
   }
   async createProjectRecord(fields: Record<string, unknown>) {
     try {

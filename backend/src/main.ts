@@ -54,6 +54,8 @@ async function bootstrap() {
             'data:',
             'blob:',
             'https://avatars.slack-edge.com',
+            'https://*.airtableusercontent.com',
+            'https://dl.airtable.com',
           ],
         },
       },

@@ -1,4 +1,5 @@
 import {
+  ArrowRight,
   Code,
   Film,
   Music2,
@@ -8,6 +9,7 @@ import {
   Star,
   Video,
 } from "lucide-react";
+import { Link } from "react-router";
 
 const steps = [
   {
@@ -119,6 +121,13 @@ export default function HowItWorksSection() {
               );
             })}
           </ol>
+        </div>
+
+        <div className="how-it-works-inspiration">
+          <Link to="/projects" className="btn-rsvp">
+            <span>Need inspiration? See the best projects</span>
+            <ArrowRight size={17} aria-hidden="true" />
+          </Link>
         </div>
       </div>
     </section>
