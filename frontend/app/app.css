@@ -783,6 +783,23 @@ main.container {
   line-height: 1.55;
 }
 
+.how-it-works-inspiration {
+  margin-top: 48px;
+  text-align: center;
+}
+
+.how-it-works-inspiration .btn-rsvp {
+  background: #fff;
+  color: var(--velvet-red);
+  border-color: #fff;
+}
+
+.how-it-works-inspiration .btn-rsvp:hover {
+  background: var(--velvet-red);
+  color: #fff;
+  border-color: #fff;
+}
+
 .flow-arrow-desktop,
 .flow-arrow-mobile {
   color: #ffffff;
