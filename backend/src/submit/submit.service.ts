@@ -4,12 +4,78 @@ import {
   InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
+import axios from 'axios';
 import { SubmitProjectDto } from './dto/submit.dto.js';
-import { AirtableService } from '../airtable/airtable.service.js';
+import {
+  AirtableProjectRecord,
+  AirtableService,
+} from '../airtable/airtable.service.js';
 import { Request } from 'express';
 import { HackatimeService } from '../hackatime/hackatime.service.js';
 import { UserService } from '../user/user.service.js';
 import { detectImageType } from './image-type.js';
+
+export interface BestProject {
+  id: string;
+  name: string;
+  movie: string;
+  screenshot: string;
+  builderName: string;
+  slackUrl: string;
+  codeUrl: string;
+  liveUrl: string;
+}
+
+function pickString(fields: Record<string, unknown>, keys: string[]): string {
+  for (const key of keys) {
+    const value = fields[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+    if (
+      Array.isArray(value) &&
+      typeof value[0] === 'string' &&
+      value[0].trim()
+    ) {
+      return value[0].trim();
+    }
+  }
+  return '';
+}
+
+function pickScreenshot(fields: Record<string, unknown>): string {
+  const candidates = [
+    fields['Screenshot'],
+    fields['Screenshot URL'],
+    fields['screenshot'],
+    fields['Image'],
+  ];
+
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim()) {
+      return candidate.trim();
+    }
+    if (Array.isArray(candidate) && candidate.length > 0) {
+      const first = candidate[0] as
+        | string
+        | {
+            url?: string;
+            thumbnails?: {
+              large?: { url?: string };
+              full?: { url?: string };
+            };
+          };
+      if (typeof first === 'string' && first.trim()) return first.trim();
+      if (first && typeof first === 'object') {
+        const url =
+          first.url ??
+          first.thumbnails?.full?.url ??
+          first.thumbnails?.large?.url;
+        if (typeof url === 'string' && url.trim()) return url.trim();
+      }
+    }
+  }
+
+  return '';
+}
 
 @Injectable()
 export class SubmitService {
@@ -133,5 +199,77 @@ export class SubmitService {
     return {
       message: 'Project submitted successfully',
     };
+  }
+
+  private async resolveSlackDisplayName(slackId: string): Promise<string> {
+    try {
+      const res = await axios.get<{ displayName?: string }>(
+        `https://cachet.dunkirk.sh/users/${encodeURIComponent(slackId)}`,
+        { timeout: 3000 },
+      );
+      if (res.data?.displayName) return `@${res.data.displayName}`;
+    } catch {
+      // Fall back to the Slack ID when lookup fails
+    }
+    return `@${slackId}`;
+  }
+
+  private async mapBestProjectRecord(
+    record: AirtableProjectRecord,
+  ): Promise<BestProject> {
+    const { fields } = record;
+    const name = pickString(fields, [
+      'Project Name',
+      'Name',
+      'projectName',
+      'name',
+    ]);
+    const movie = pickString(fields, [
+      'Project Movie',
+      'Movie',
+      'Movie Name',
+      'movie',
+    ]);
+    const codeUrl = pickString(fields, ['Code URL', 'Repo URL', 'codeUrl']);
+    const liveUrl = pickString(fields, [
+      'Playable URL',
+      'Live URL',
+      'playableUrl',
+      'liveUrl',
+    ]);
+    const screenshot = pickScreenshot(fields);
+
+    const slackId = pickString(fields, ['Slack Id', 'Slack ID', 'slackId']);
+    const explicitSlackUrl = pickString(fields, [
+      'Slack URL',
+      'Slack Profile',
+      'slackUrl',
+    ]);
+    const slackUrl = /^https?:\/\//i.test(explicitSlackUrl)
+      ? explicitSlackUrl
+      : slackId
+        ? `https://hackclub.enterprise.slack.com/team/${slackId}`
+        : '';
+
+    let builderName = await this.resolveSlackDisplayName(slackId);
+
+    return {
+      id: record.id,
+      name,
+      movie,
+      screenshot,
+      builderName: builderName || 'Hack Clubber',
+      slackUrl,
+      codeUrl,
+      liveUrl,
+    };
+  }
+
+  async getBestProjects(): Promise<BestProject[]> {
+    const records = await this.airtable.getBestProjects();
+    const mapped = await Promise.all(
+      records.map((record) => this.mapBestProjectRecord(record)),
+    );
+    return mapped.filter((project) => Boolean(project.name));
   }
 }

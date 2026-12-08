@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Post,
   Req,
   UploadedFile,
@@ -17,6 +18,11 @@ import { Throttle } from '@nestjs/throttler';
 @Controller('submit')
 export class SubmitController {
   constructor(private readonly submitService: SubmitService) {}
+
+  @Get('best')
+  getBestProjects() {
+    return this.submitService.getBestProjects();
+  }
 
   @Post()
   @UseInterceptors(
